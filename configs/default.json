@@ -1,0 +1,52 @@
+{
+  "dataset": {
+    "name": "ml-32m",
+    "raw_dir": "data/raw/ml-32m",
+    "processed_dir": "data/processed/ml-32m",
+    "positive_threshold": 4,
+    "min_train_positives": 3,
+    "chunksize": 1000000,
+    "max_tags_per_movie": 12,
+    "min_tag_frequency": 20
+  },
+  "evaluation": {
+    "k": 10,
+    "max_users": 1000,
+    "negative_sample_size": 0,
+    "full_catalog": true,
+    "seed": 42
+  },
+  "itemknn": {
+    "enabled": true,
+    "max_items": 20000,
+    "top_neighbors": 80,
+    "shrinkage": 10.0
+  },
+  "lightgcn": {
+    "embedding_dim": 64,
+    "num_layers": 2,
+    "epochs": 50,
+    "batch_size": 8192,
+    "learning_rate": 0.001,
+    "reg": 0.0001,
+    "seed": 42,
+    "early_stopping_patience": 5,
+    "max_batches_per_epoch": 0,
+    "epoch_sample_size": 262144,
+    "device": "auto"
+  },
+  "lightgcn_early_stopping": {
+    "max_epochs": 200,
+    "eval_every": 5,
+    "patience": 10,
+    "monitor": "validation ndcg@10",
+    "sampled_pair_candidates": [524288, 1048576],
+    "selected_sampled_pairs_per_epoch": 1048576
+  },
+  "graph_rerank": {
+    "lightgcn_weight": 0.7,
+    "graph_weight": 0.2,
+    "diversity_weight": 0.1,
+    "candidate_multiplier": 10
+  }
+}

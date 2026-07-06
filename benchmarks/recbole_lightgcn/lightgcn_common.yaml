@@ -1,0 +1,36 @@
+seed: 42
+reproducibility: true
+use_gpu: false
+show_progress: true
+
+epochs: 100
+stopping_step: 10
+train_batch_size: 2048
+eval_batch_size: 4096
+learner: adam
+learning_rate: 0.001
+
+embedding_size: 64
+n_layers: 2
+reg_weight: 0.0001
+require_pow: false
+
+train_neg_sample_args:
+  distribution: uniform
+  sample_num: 1
+  alpha: 1.0
+  dynamic: false
+  candidate_num: 0
+
+eval_args:
+  split: {'RS': [0.8, 0.1, 0.1]}
+  group_by: user
+  order: TO
+  mode: full
+metrics: [Recall, MRR, NDCG, Hit, Precision]
+topk: [10, 20]
+valid_metric: NDCG@20
+valid_metric_bigger: true
+metric_decimal_place: 6
+
+log_wandb: false

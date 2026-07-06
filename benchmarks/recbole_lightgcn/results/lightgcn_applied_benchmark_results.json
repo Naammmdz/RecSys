@@ -1,0 +1,167 @@
+{
+  "generated_at": "2026-06-29T23:35:54",
+  "model": "LightGCN",
+  "reference": "He et al., LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation, SIGIR 2020, arXiv:2002.02126",
+  "config_file": "/Users/naammm/Workspace/MSS-Project/hybrid-movie-recommendation-research/benchmarks/recbole_lightgcn/lightgcn_common.yaml",
+  "datasets": {
+    "ml-100k-positive": {
+      "stats": {
+        "dataset": "ml-100k-positive",
+        "domain": "movie",
+        "users": 943,
+        "items": 1448,
+        "interactions": 55375,
+        "sparsity": 0.95944602,
+        "sparsity_percent": 95.944602,
+        "positive_threshold": "rating >= 4.0, pre-filtered by convert_ml100k_to_recbole.py"
+      },
+      "result": {
+        "best_valid_score": 0.068783,
+        "best_valid_result": {
+          "recall@10": 0.073825,
+          "recall@20": 0.118526,
+          "mrr@10": 0.08217,
+          "mrr@20": 0.089693,
+          "ndcg@10": 0.053999,
+          "ndcg@20": 0.068783,
+          "hit@10": 0.225053,
+          "hit@20": 0.334395,
+          "precision@10": 0.029512,
+          "precision@20": 0.025372
+        },
+        "test_result": {
+          "recall@10": 0.079187,
+          "recall@20": 0.129726,
+          "mrr@10": 0.09131,
+          "mrr@20": 0.099418,
+          "ndcg@10": 0.057662,
+          "ndcg@20": 0.073415,
+          "hit@10": 0.2431,
+          "hit@20": 0.361996,
+          "precision@10": 0.033121,
+          "precision@20": 0.027707
+        },
+        "primary": {
+          "recall@20": 0.129726,
+          "ndcg@20": 0.073415
+        },
+        "secondary": {
+          "recall@10": 0.079187,
+          "ndcg@10": 0.057662,
+          "hit@10": 0.2431,
+          "hit@20": 0.361996,
+          "precision@10": 0.033121,
+          "precision@20": 0.027707,
+          "mrr@10": 0.09131,
+          "mrr@20": 0.099418
+        }
+      }
+    },
+    "ml-1m": {
+      "stats": {
+        "dataset": "ml-1m",
+        "domain": "movie",
+        "users": 6039,
+        "items": 3534,
+        "interactions": 575281,
+        "sparsity": 0.97304443,
+        "sparsity_percent": 97.304443,
+        "positive_threshold": "rating >= 4.0, pre-filtered by prepare_datasets.py"
+      },
+      "result": {
+        "best_valid_score": 0.089486,
+        "best_valid_result": {
+          "recall@10": 0.082453,
+          "recall@20": 0.147155,
+          "mrr@10": 0.114681,
+          "mrr@20": 0.125858,
+          "ndcg@10": 0.068897,
+          "ndcg@20": 0.089486,
+          "hit@10": 0.314499,
+          "hit@20": 0.476553,
+          "precision@10": 0.044756,
+          "precision@20": 0.041052
+        },
+        "test_result": {
+          "recall@10": 0.071856,
+          "recall@20": 0.124425,
+          "mrr@10": 0.10549,
+          "mrr@20": 0.114569,
+          "ndcg@10": 0.062221,
+          "ndcg@20": 0.077843,
+          "hit@10": 0.281431,
+          "hit@20": 0.413285,
+          "precision@10": 0.039887,
+          "precision@20": 0.034819
+        },
+        "primary": {
+          "recall@20": 0.124425,
+          "ndcg@20": 0.077843
+        },
+        "secondary": {
+          "recall@10": 0.071856,
+          "ndcg@10": 0.062221,
+          "hit@10": 0.281431,
+          "hit@20": 0.413285,
+          "precision@10": 0.039887,
+          "precision@20": 0.034819,
+          "mrr@10": 0.10549,
+          "mrr@20": 0.114569
+        }
+      }
+    },
+    "amazon-beauty": {
+      "stats": {
+        "dataset": "amazon-beauty",
+        "domain": "e-commerce",
+        "users": 10554,
+        "items": 6087,
+        "interactions": 94148,
+        "sparsity": 0.99853448,
+        "sparsity_percent": 99.853448,
+        "positive_threshold": "rating >= 4.0, pre-filtered by prepare_datasets.py; users/items filtered to >= 5 interactions by RecBole"
+      },
+      "result": {
+        "best_valid_score": 0.057317,
+        "best_valid_result": {
+          "recall@10": 0.089902,
+          "recall@20": 0.131987,
+          "mrr@10": 0.034337,
+          "mrr@20": 0.037232,
+          "ndcg@10": 0.046512,
+          "ndcg@20": 0.057317,
+          "hit@10": 0.095613,
+          "hit@20": 0.138349,
+          "precision@10": 0.009969,
+          "precision@20": 0.007339
+        },
+        "test_result": {
+          "recall@10": 0.061921,
+          "recall@20": 0.093856,
+          "mrr@10": 0.021404,
+          "mrr@20": 0.023611,
+          "ndcg@10": 0.030308,
+          "ndcg@20": 0.038475,
+          "hit@10": 0.065574,
+          "hit@20": 0.098361,
+          "precision@10": 0.006775,
+          "precision@20": 0.005155
+        },
+        "primary": {
+          "recall@20": 0.093856,
+          "ndcg@20": 0.038475
+        },
+        "secondary": {
+          "recall@10": 0.061921,
+          "ndcg@10": 0.030308,
+          "hit@10": 0.065574,
+          "hit@20": 0.098361,
+          "precision@10": 0.006775,
+          "precision@20": 0.005155,
+          "mrr@10": 0.021404,
+          "mrr@20": 0.023611
+        }
+      }
+    }
+  }
+}

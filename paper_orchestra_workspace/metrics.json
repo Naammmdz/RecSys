@@ -1,0 +1,188 @@
+{
+  "tables": [
+    {
+      "label": "Processed dataset statistics",
+      "headers": [
+        "Dataset",
+        "Domain",
+        "Users",
+        "Items",
+        "Interactions",
+        "Sparsity",
+        "Positive rule"
+      ],
+      "rows": [
+        [
+          "ML-100K-positive",
+          "Movie",
+          "943",
+          "1448",
+          "55375",
+          "0.959446",
+          "rating >= 4"
+        ],
+        [
+          "ML-1M",
+          "Movie",
+          "6039",
+          "3534",
+          "575281",
+          "0.973044",
+          "rating >= 4"
+        ],
+        [
+          "Amazon Beauty",
+          "E-commerce",
+          "10554",
+          "6087",
+          "94148",
+          "0.998534",
+          "rating >= 4, 5-core"
+        ]
+      ]
+    },
+    {
+      "label": "Validation metrics from the best validation checkpoint",
+      "headers": [
+        "Dataset",
+        "Recall@20",
+        "NDCG@20",
+        "Recall@10",
+        "NDCG@10",
+        "Hit@10",
+        "Hit@20",
+        "Precision@10",
+        "Precision@20",
+        "MRR@10",
+        "MRR@20"
+      ],
+      "rows": [
+        [
+          "ML-100K-positive",
+          "0.118526",
+          "0.068783",
+          "0.073825",
+          "0.053999",
+          "0.225053",
+          "0.334395",
+          "0.029512",
+          "0.025372",
+          "0.082170",
+          "0.089693"
+        ],
+        [
+          "ML-1M",
+          "0.147155",
+          "0.089486",
+          "0.082453",
+          "0.068897",
+          "0.314499",
+          "0.476553",
+          "0.044756",
+          "0.041052",
+          "0.114681",
+          "0.125858"
+        ],
+        [
+          "Amazon Beauty",
+          "0.131987",
+          "0.057317",
+          "0.089902",
+          "0.046512",
+          "0.095613",
+          "0.138349",
+          "0.009969",
+          "0.007339",
+          "0.034337",
+          "0.037232"
+        ]
+      ]
+    },
+    {
+      "label": "Final test metrics from the best validation checkpoint",
+      "headers": [
+        "Dataset",
+        "Recall@20",
+        "NDCG@20",
+        "Recall@10",
+        "NDCG@10",
+        "Hit@10",
+        "Hit@20",
+        "Precision@10",
+        "Precision@20",
+        "MRR@10",
+        "MRR@20"
+      ],
+      "rows": [
+        [
+          "ML-100K-positive",
+          "0.129726",
+          "0.073415",
+          "0.079187",
+          "0.057662",
+          "0.243100",
+          "0.361996",
+          "0.033121",
+          "0.027707",
+          "0.091310",
+          "0.099418"
+        ],
+        [
+          "ML-1M",
+          "0.124425",
+          "0.077843",
+          "0.071856",
+          "0.062221",
+          "0.281431",
+          "0.413285",
+          "0.039887",
+          "0.034819",
+          "0.105490",
+          "0.114569"
+        ],
+        [
+          "Amazon Beauty",
+          "0.093856",
+          "0.038475",
+          "0.061921",
+          "0.030308",
+          "0.065574",
+          "0.098361",
+          "0.006775",
+          "0.005155",
+          "0.021404",
+          "0.023611"
+        ]
+      ]
+    },
+    {
+      "label": "Contextual values from the original LightGCN paper",
+      "headers": [
+        "Dataset",
+        "Source",
+        "Recall@20",
+        "NDCG@20"
+      ],
+      "rows": [
+        [
+          "Gowalla",
+          "Original LightGCN paper",
+          "0.1830",
+          "0.1554"
+        ],
+        [
+          "Yelp2018",
+          "Original LightGCN paper",
+          "0.0649",
+          "0.0530"
+        ],
+        [
+          "Amazon-Book",
+          "Original LightGCN paper",
+          "0.0411",
+          "0.0315"
+        ]
+      ]
+    }
+  ]
+}

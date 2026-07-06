@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-06-29T23:35:30",
+  "model": "LightGCN",
+  "reference": "He et al., LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation, SIGIR 2020, arXiv:2002.02126",
+  "config_file": "/Users/naammm/Workspace/MSS-Project/hybrid-movie-recommendation-research/benchmarks/recbole_lightgcn/lightgcn_common.yaml",
+  "datasets": {
+    "ml-100k-positive": {
+      "stats": {
+        "dataset": "ml-100k-positive",
+        "domain": "movie",
+        "users": 943,
+        "items": 1448,
+        "interactions": 55375,
+        "sparsity": 0.95944602,
+        "sparsity_percent": 95.944602,
+        "positive_threshold": "rating >= 4.0, pre-filtered by convert_ml100k_to_recbole.py"
+      }
+    },
+    "ml-1m": {
+      "stats": {
+        "dataset": "ml-1m",
+        "domain": "movie",
+        "users": 6039,
+        "items": 3534,
+        "interactions": 575281,
+        "sparsity": 0.97304443,
+        "sparsity_percent": 97.304443,
+        "positive_threshold": "rating >= 4.0, pre-filtered by prepare_datasets.py"
+      }
+    },
+    "amazon-beauty": {
+      "stats": {
+        "dataset": "amazon-beauty",
+        "domain": "e-commerce",
+        "users": 10554,
+        "items": 6087,
+        "interactions": 94148,
+        "sparsity": 0.99853448,
+        "sparsity_percent": 99.853448,
+        "positive_threshold": "rating >= 4.0, pre-filtered by prepare_datasets.py; users/items filtered to >= 5 interactions by RecBole"
+      }
+    }
+  }
+}

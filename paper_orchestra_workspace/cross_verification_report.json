@@ -1,0 +1,15 @@
+{
+  "total_papers": 8,
+  "indices_checked": [
+    "crossref",
+    "openalex"
+  ],
+  "indices_unavailable": [],
+  "summary": {
+    "high": 7,
+    "medium": 1,
+    "low": 0,
+    "conflict": 0
+  },
+  "flagged": []
+}

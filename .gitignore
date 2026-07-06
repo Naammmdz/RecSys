@@ -1,0 +1,67 @@
+# OS / editor
+.DS_Store
+*.swp
+*.swo
+*.zip
+
+# Python / local tooling
+.venv/
+**/.venv/
+.tools/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Vendored external repos and local runtimes
+external/
+
+# Datasets and generated training artifacts
+data/raw/**
+data/processed/**
+data/interim/**
+data/recbole/**
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+benchmarks/recbole_lightgcn/data/raw/**
+benchmarks/recbole_lightgcn/data/recbole/**
+benchmarks/recbole_lightgcn/saved/**
+benchmarks/recbole_lightgcn/*.log
+*.pth
+*.pt
+*.ckpt
+*.npy
+*.npz
+
+# Experiment outputs are reproducible/heavy; keep scripts/configs elsewhere.
+experiments/**
+outputs/**
+log/**
+log_tensorboard/**
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# PaperOrchestra intermediate renders/build products
+paper_orchestra_workspace/**/rendered_pages/**
+paper_orchestra_workspace/**/*.aux
+paper_orchestra_workspace/**/*.bbl
+paper_orchestra_workspace/**/*.blg
+paper_orchestra_workspace/**/*.log
+paper_orchestra_workspace/**/*.pdf
+!paper_orchestra_workspace/final/paper.pdf
+
+# Main report build products. Keep the final PDF.
+reports/paper/*.pdf
+!reports/paper/main.pdf
+reports/paper/rendered_pages/**

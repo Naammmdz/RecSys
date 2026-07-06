@@ -1,0 +1,133 @@
+[
+  {
+    "query": "Matrix Factorization Techniques for Recommender Systems",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "BPR: Bayesian Personalized Ranking from Implicit Feedback",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "Neural Collaborative Filtering",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "Neural Graph Collaborative Filtering",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation",
+    "response": {
+      "total": 2,
+      "offset": 0,
+      "data": [
+        {
+          "paperId": "3024f58826a5bce3378af94f677e8fb90cbb49e0",
+          "externalIds": {
+            "MAG": "3045200674",
+            "DBLP": "journals/corr/abs-2002-02126",
+            "ArXiv": "2002.02126",
+            "DOI": "10.1145/3397271.3401063",
+            "CorpusId": 211043589
+          },
+          "title": "LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation",
+          "venue": "Annual International ACM SIGIR Conference on Research and Development in Information Retrieval",
+          "year": 2020,
+          "openAccessPdf": {
+            "url": "",
+            "status": null,
+            "license": null,
+            "disclaimer": "Notice: Paper or abstract available at https://arxiv.org/abs/2002.02126, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+          },
+          "authors": [
+            {
+              "authorId": "7792071",
+              "name": "Xiangnan He"
+            },
+            {
+              "authorId": "2300094576",
+              "name": "Kuan Deng"
+            },
+            {
+              "authorId": "2144796537",
+              "name": "Xiang Wang"
+            },
+            {
+              "authorId": "2694924",
+              "name": "Yan Li"
+            },
+            {
+              "authorId": "1699819",
+              "name": "Yongdong Zhang"
+            },
+            {
+              "authorId": "2146059323",
+              "name": "Meng Wang"
+            }
+          ],
+          "abstract": "Graph Convolution Network (GCN) has become new state-of-the-art for collaborative filtering. Nevertheless, the reasons of its effectiveness for recommendation are not well understood. Existing work that adapts GCN to recommendation lacks thorough ablation analyses on GCN, which is originally designed for graph classification tasks and equipped with many neural network operations. However, we empirically find that the two most common designs in GCNs -- feature transformation and nonlinear activation -- contribute little to the performance of collaborative filtering. Even worse, including them adds to the difficulty of training and degrades recommendation performance. In this work, we aim to simplify the design of GCN to make it more concise and appropriate for recommendation. We propose a new model named LightGCN, including only the most essential component in GCN -- neighborhood aggregation -- for collaborative filtering. Specifically, LightGCN learns user and item embeddings by linearly propagating them on the user-item interaction graph, and uses the weighted sum of the embeddings learned at all layers as the final embedding. Such simple, linear, and neat model is much easier to implement and train, exhibiting substantial improvements (about 16.0% relative improvement on average) over Neural Graph Collaborative Filtering (NGCF) -- a state-of-the-art GCN-based recommender model -- under exactly the same experimental setting. Further analyses are provided towards the rationality of the simple LightGCN from both analytical and empirical perspectives."
+        },
+        {
+          "paperId": "d4f8f63b91fa54b39b6dd0289e09be3017e461d2",
+          "externalIds": {
+            "CorpusId": 288472024
+          },
+          "title": "Path-Enhanced Contrastive Learning for Recommendation",
+          "venue": "",
+          "year": null,
+          "openAccessPdf": {
+            "url": "",
+            "status": null,
+            "license": null,
+            "disclaimer": "Notice: The following paper fields have been elided by the publisher: {'abstract'}. Paper or abstract available at https://proceedings.neurips.cc/paper_files/paper/2025/file/7cb33a355bbe68305e02a080ad4eb86a-Paper-Conference.pdf, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+          },
+          "authors": [
+            {
+              "authorId": "2437075463",
+              "name": "†. HaoranSun"
+            },
+            {
+              "authorId": "2149006622",
+              "name": "Fei Xiong"
+            },
+            {
+              "authorId": "2437071805",
+              "name": "†. YuanzheHu"
+            },
+            {
+              "authorId": "2262213104",
+              "name": "Liang Wang"
+            }
+          ],
+          "abstract": null
+        }
+      ]
+    }
+  },
+  {
+    "query": "RecBole: Towards a Unified, Comprehensive and Efficient Framework for Recommendation Algorithms",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "The MovieLens Datasets: History and Context",
+    "response": {
+      "data": []
+    }
+  },
+  {
+    "query": "Hidden Factors and Hidden Topics: Understanding Rating Dimensions with Review Text",
+    "response": {
+      "data": []
+    }
+  }
+]
