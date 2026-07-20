@@ -1,0 +1,210 @@
+{
+  "plotting_plan": [
+    {
+      "figure_id": "fig_pipeline_overview",
+      "title": "Focused LightGCN Hybrid Pipeline",
+      "plot_type": "diagram",
+      "data_source": "idea.md",
+      "objective": "Visual summary (Block Diagram) showing unchanged original LightGCN, top-500 retrieval, genre evidence, genre diversity, validation tuning, and top-20 evaluation.",
+      "aspect_ratio": "16:9"
+    },
+    {
+      "figure_id": "fig_lightgcn_hybrid_ablation",
+      "title": "LightGCN Hybrid Ablation",
+      "plot_type": "plot",
+      "data_source": "experimental_log.md",
+      "objective": "Visual summary (Grouped Bar Chart) comparing NDCG@20 for original LightGCN, genre evidence, genre diversity, and evidence plus diversity on ML-100K and ML-1M.",
+      "aspect_ratio": "16:9"
+    }
+  ],
+  "intro_related_work_plan": {
+    "introduction_strategy": {
+      "hook_hypothesis": "Original LightGCN is deliberately interaction-only, so item metadata can be added as a post-hoc signal without changing graph training.",
+      "problem_gap_hypothesis": "An aggregate hybrid result does not show whether any improvement comes from metadata evidence, diversity, or their combination.",
+      "search_directions": [
+        "Use the supplied LightGCN reference to define the unchanged backbone",
+        "Use the supplied RecBole reference to document the shared protocol",
+        "Use the supplied MovieLens reference to ground genre metadata"
+      ]
+    },
+    "related_work_strategy": {
+      "overview": "Focus only on original LightGCN, metadata-aware post-processing, and controlled evaluation.",
+      "subsections": [
+        {
+          "subsection_title": "2.1 Original LightGCN",
+          "methodology_cluster": "Simplified graph collaborative filtering",
+          "sota_investigation_mission": "Explain normalized propagation, layer averaging, dot-product scoring, and BPR training from the supplied materials.",
+          "limitation_hypothesis": "Interaction-only LightGCN cannot explicitly encode genre compatibility or list-level genre redundancy.",
+          "limitation_search_queries": [
+            "LightGCN normalized graph propagation BPR"
+          ],
+          "bridge_to_our_method": "Keep the LightGCN checkpoint unchanged and modify only the ordering of its retrieved candidates."
+        },
+        {
+          "subsection_title": "2.2 Metadata-Graph Reranking",
+          "methodology_cluster": "Post-hoc evidence and diversity",
+          "sota_investigation_mission": "Describe user-history genre evidence and greedy genre-set distance using the supplied implementation.",
+          "limitation_hypothesis": "Metadata can overrule calibrated collaborative scores unless weights are validation-tuned.",
+          "limitation_search_queries": [
+            "MovieLens genre metadata reranking"
+          ],
+          "bridge_to_our_method": "A four-way ablation attributes observed changes to evidence, diversity, or their combination."
+        }
+      ]
+    }
+  },
+  "section_plan": [
+    {
+      "section_title": "1. Introduction",
+      "subsections": [
+        {
+          "subsection_title": "1.1 Problem and Goal",
+          "content_bullets": [
+            "Original LightGCN is interaction-only.",
+            "Study a training-free metadata-graph reranker without replacing LightGCN."
+          ],
+          "citation_hints": [
+            "He et al. (LightGCN)"
+          ]
+        },
+        {
+          "subsection_title": "1.2 Contributions",
+          "content_bullets": [
+            "Four-way LightGCN-derived ablation.",
+            "Validation-tuned evidence and diversity weights.",
+            "Exact report of what changed and what improved."
+          ],
+          "citation_hints": []
+        }
+      ]
+    },
+    {
+      "section_title": "2. Related Work",
+      "subsections": [
+        {
+          "subsection_title": "2.1 Original LightGCN",
+          "content_bullets": [
+            "Summarize the unchanged backbone and BPR objective."
+          ],
+          "citation_hints": [
+            "He et al. (LightGCN)",
+            "Rendle et al. (BPR)"
+          ]
+        },
+        {
+          "subsection_title": "2.2 Metadata-Aware Post-Processing",
+          "content_bullets": [
+            "Explain genre evidence and genre diversity.",
+            "Clarify that all variants remain inside the LightGCN top-500 pool."
+          ],
+          "citation_hints": [
+            "Harper and Konstan (MovieLens)"
+          ]
+        }
+      ]
+    },
+    {
+      "section_title": "3. Methodology",
+      "subsections": [
+        {
+          "subsection_title": "3.1 Original LightGCN Backbone",
+          "content_bullets": [
+            "Define propagation, aggregation, scoring, and training pseudocode."
+          ],
+          "citation_hints": [
+            "He et al. (LightGCN)"
+          ]
+        },
+        {
+          "subsection_title": "3.2 Hybrid Metadata-Graph Reranking",
+          "content_bullets": [
+            "Define top-500 pool, evidence, greedy diversity, weighted score, and pseudocode."
+          ],
+          "citation_hints": []
+        }
+      ]
+    },
+    {
+      "section_title": "4. Experimental Setup",
+      "subsections": [
+        {
+          "subsection_title": "4.1 Data and Protocol",
+          "content_bullets": [
+            "Report ML-100K and ML-1M implicit conversion and full-ranking split."
+          ],
+          "citation_hints": [
+            "Harper and Konstan (MovieLens)",
+            "Zhao et al. (RecBole)"
+          ]
+        },
+        {
+          "subsection_title": "4.2 Controlled Ablation",
+          "content_bullets": [
+            "Same checkpoint and pool for every condition.",
+            "Tune each family on validation NDCG@20."
+          ],
+          "citation_hints": []
+        }
+      ]
+    },
+    {
+      "section_title": "5. Results and Discussion",
+      "subsections": [
+        {
+          "subsection_title": "5.1 Four-Way Comparison",
+          "content_bullets": [
+            "Report Recall@20, NDCG@20, selected weights, and relative gain."
+          ],
+          "citation_hints": []
+        },
+        {
+          "subsection_title": "5.2 Attribution",
+          "content_bullets": [
+            "Full hybrid is best on ML-100K.",
+            "Diversity-only is best for ML-1M NDCG@20.",
+            "Evidence alone is not consistently beneficial."
+          ],
+          "citation_hints": []
+        }
+      ]
+    },
+    {
+      "section_title": "6. Threats to Validity",
+      "subsections": [
+        {
+          "subsection_title": "6.1 Evidence Limits",
+          "content_bullets": [
+            "One seed, two datasets, genre-only metadata, small gains."
+          ],
+          "citation_hints": []
+        },
+        {
+          "subsection_title": "6.2 Metric Limits",
+          "content_bullets": [
+            "No direct intra-list-diversity metric and top-500 recall ceiling."
+          ],
+          "citation_hints": []
+        }
+      ]
+    },
+    {
+      "section_title": "7. Conclusion",
+      "subsections": [
+        {
+          "subsection_title": "7.1 Findings",
+          "content_bullets": [
+            "Attribute gains to full hybrid on ML-100K and diversity on ML-1M."
+          ],
+          "citation_hints": []
+        },
+        {
+          "subsection_title": "7.2 Future Work",
+          "content_bullets": [
+            "Multi-seed tests, richer metadata, explicit diversity metrics."
+          ],
+          "citation_hints": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,63 +1,58 @@
-# Research Plan
+# Research plan — focused LightGCN hybrid ablation (2026-07)
 
-## Title
+## Goal
 
-A Hybrid Personalized Movie Recommendation System Using LightGCN and Metadata
-Graph Reranking on MovieLens 32M
+Produce a focused paper explaining exactly how original LightGCN is extended
+with metadata-graph reranking and which added signal improves ranking:
 
-## Research Questions
+**Original LightGCN vs +genre evidence vs +genre diversity vs full hybrid**
+on **ML-100K and ML-1M**, written with PaperOrchestra v2.
 
-1. Does LightGCN improve top-k movie recommendation over non-personalized
-   popularity and genre-profile baselines?
-2. Does metadata graph reranking improve or preserve ranking quality while
-   adding evidence and diversity?
-3. How do accuracy, diversity, coverage, and novelty change when metadata
-   graph evidence is added to LightGCN?
+## Experiment matrix
 
-## Method
+| LightGCN-derived condition | ML-100K | ML-1M |
+| --- | --- | --- |
+| Original LightGCN | yes | yes |
+| + Genre evidence | yes | yes |
+| + Genre diversity | yes | yes |
+| + Evidence + diversity | yes | yes |
 
-The proposed method has four stages:
+## Implementation status (code)
 
-1. Convert user-movie positive interactions into a bipartite user-item graph.
-2. Train LightGCN embeddings with BPR-style pairwise optimization.
-3. Rank candidate movies using LightGCN user-item scores.
-4. Rerank the top candidates with metadata graph evidence from movie metadata
-   and a diversity penalty.
+- [x] `prepare_gowalla()` in `benchmarks/recbole_lightgcn/prepare_datasets.py`
+- [x] `run_model_zoo_benchmark.py` (multi-model, multi-seed, resume)
+- [x] `run_hybrid_rerank.py` + `tests/test_hybrid_rerank.py`
+- [x] `plot_model_zoo_figures.py`, `run_all_batches.sh`
+- [x] `paper_orchestra_workspace_v2/inputs/*` scaffold
+- [x] Historical model-zoo runs retained as supporting artifacts
+- [x] Focused LightGCN four-way ablation on ML-100K / ML-1M
+- [x] `lightgcn_hybrid_ablation.{json,md}` + focused figure
+- [x] PaperOrchestra v2 draft → tectonic PDF → `reports/paper/main.pdf`
 
-## Baselines
+## Key headline results
 
-- Popularity ranking.
-- Content-based ranking from user genre profiles.
-- ItemKNN collaborative filtering if a scalable sparse implementation is used.
-- LightGCN without metadata graph reranking.
+- ML-100K: evidence + diversity is best, +1.49% NDCG@20 and higher Recall@20
+  versus original LightGCN.
+- ML-1M: diversity-only is best for NDCG@20 (+0.56%); full hybrid is best for
+  Recall@20 (+0.61% relative).
+- Genre evidence alone is not robust: +0.20% NDCG@20 on ML-100K, -0.33% on
+  ML-1M.
+- The LightGCN checkpoint, graph propagation, BPR training, and top-500 pool
+  are identical across all conditions.
 
-## Dataset
+## Refresh artifacts after new runs
 
-The default reproducible dataset is MovieLens 32M. Ratings greater than or equal
-to four are converted into positive implicit feedback. In the system report,
-this can be connected back to the MSS301 platform events such as view, play,
-favorite, like, dislike, and watch completion.
+```bash
+cd benchmarks/recbole_lightgcn
+.venv/bin/python run_hybrid_rerank.py --dataset ml-100k-positive --seed 42 \
+  --checkpoint saved/LightGCN_ml-100k-positive_seed42/<checkpoint>.pth --ablation
+.venv/bin/python run_hybrid_rerank.py --dataset ml-1m --seed 42 \
+  --checkpoint saved/LightGCN_ml-1m_seed42/<checkpoint>.pth --ablation
+.venv/bin/python plot_lightgcn_hybrid_ablation.py
+bash ../../paper_orchestra_workspace_v2/build_and_promote.sh
+```
 
-## Evaluation
+## PaperOrchestra
 
-Use temporal leave-two-out evaluation. For each eligible user, the latest
-positive interaction is held out for test and the second-latest positive
-interaction is held out for validation. Metrics:
-
-- HR@10
-- NDCG@10
-- Precision@10
-- Recall@10
-- MAP@10
-- Coverage@10
-- Intra-list diversity@10
-- Novelty@10
-
-## Expected Contributions
-
-1. A reproducible hybrid recommendation experiment for movie recommendation.
-2. A LightGCN-based collaborative filtering component suitable for implicit
-   feedback.
-3. A metadata graph reranking step that adds evidence and diversity.
-4. A reproducibility package with cached data artifacts, metrics, and PDF build
-   steps.
+Workspace: `paper_orchestra_workspace_v2/`
+Skill: `external/PaperOrchestra/skills/paper-orchestra/SKILL.md`

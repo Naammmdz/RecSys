@@ -1,0 +1,4 @@
+{
+  "fig_ranking_quality": "Primary ranking metrics on the test split. Recall@20 and NDCG@20 are computed from the best validation checkpoint for each dataset.",
+  "fig_graph_statistics": "Processed graph size and sparsity. Interactions are plotted on a logarithmic axis because the three datasets differ substantially in scale."
+}

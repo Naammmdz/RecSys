@@ -1,0 +1,36 @@
+{
+  "model": "LightGCN",
+  "dataset": "ml-1m",
+  "seed": 43,
+  "finished_at": "2026-07-19T02:34:48",
+  "source": "recovered_from_zoo_ml1m_LightGCN_seed43.log",
+  "result": {
+    "best_valid_score": 0.086414,
+    "test_result": {
+      "recall@10": 0.069223,
+      "recall@20": 0.119996,
+      "mrr@10": 0.107309,
+      "mrr@20": 0.116454,
+      "ndcg@10": 0.062201,
+      "ndcg@20": 0.077361,
+      "hit@10": 0.280437,
+      "hit@20": 0.41345,
+      "precision@10": 0.040583,
+      "precision@20": 0.035763
+    },
+    "primary": {
+      "recall@20": 0.119996,
+      "ndcg@20": 0.077361
+    },
+    "secondary": {
+      "recall@10": 0.069223,
+      "ndcg@10": 0.062201,
+      "hit@10": 0.280437,
+      "hit@20": 0.41345,
+      "precision@10": 0.040583,
+      "precision@20": 0.035763,
+      "mrr@10": 0.107309,
+      "mrr@20": 0.116454
+    }
+  }
+}

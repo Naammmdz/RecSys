@@ -16,7 +16,10 @@ LightGCN benchmark, which used Gowalla, Yelp2018, and Amazon-Book.
   pre-filtered to `rating >= 4.0`.
 - `amazon-beauty`: Amazon Beauty ratings from SNAP, converted to RecBole atomic
   format, pre-filtered to `rating >= 4.0`, and filtered in RecBole to users and
-  items with at least 5 interactions.
+  items with at least 5 interactions. Category metadata comes from
+  `meta_Beauty.json.gz`.
+- `amazon-digital-music`: Amazon Digital Music ratings + McAuley categories,
+  same positive/5-core protocol as Beauty.
 
 ## Commands
 
@@ -61,6 +64,11 @@ Final test metrics from the best validation checkpoint:
 | `ml-100k-positive` | movie | 943 | 1,448 | 55,375 | 0.959446 | 0.129726 | 0.073415 | 0.079187 | 0.057662 |
 | `ml-1m` | movie | 6,039 | 3,534 | 575,281 | 0.973044 | 0.124425 | 0.077843 | 0.071856 | 0.062221 |
 | `amazon-beauty` | e-commerce | 10,554 | 6,087 | 94,148 | 0.998534 | 0.093856 | 0.038475 | 0.061921 | 0.030308 |
+| `amazon-digital-music` | music | 3,766 | 2,664 | 43,190 | — | 0.110573 | 0.045862 | 0.069058 | 0.035166 |
+
+Focused LightGCN hybrid ablation (original / evidence / diversity / full) is in
+`results/lightgcn_hybrid_ablation.{json,md}` and covers ML-100K, ML-1M, Beauty,
+and Digital Music.
 
 Full metric output is in:
 

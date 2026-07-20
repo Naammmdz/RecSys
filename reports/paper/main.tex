@@ -1,11 +1,15 @@
 \documentclass[conference]{IEEEtran}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{booktabs}
 \usepackage{url}
 \usepackage{array}
 \usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 
-\title{An Applied Benchmark Study of LightGCN for Recommendation Across Movie and E-commerce Datasets}
+\title{Improving Original LightGCN with Metadata-Graph Evidence and Diversity Reranking}
 
 \author{
 \IEEEauthorblockN{Anonymous Authors}
@@ -16,288 +20,233 @@
 \maketitle
 
 \begin{abstract}
-LightGCN is a simplified graph collaborative filtering model for implicit
-recommendation. This paper evaluates LightGCN as an applied benchmark rather
-than a new architecture. Using RecBole, we run one shared full-ranking protocol
-on MovieLens 100K, MovieLens 1M, and Amazon Beauty. Ratings of at least four
-are treated as positive interactions, and model selection uses validation
-NDCG@20. On the test split, LightGCN reaches Recall@20 of 0.129726 and
-NDCG@20 of 0.073415 on MovieLens 100K. It reaches Recall@20 of 0.124425 and
-NDCG@20 of 0.077843 on MovieLens 1M, and Recall@20 of 0.093856 and NDCG@20
-of 0.038475 on Amazon Beauty. The results show that LightGCN transfers across
-movie and e-commerce datasets under a consistent protocol, while the sparser
-e-commerce graph yields weaker top-ranked recommendation quality.
+Original LightGCN ranks items from interaction graphs alone. We keep its
+propagation, BPR training, embeddings, and top-500 retrieval fixed, then
+rerank with item metadata (genres or Amazon categories). Beyond relevance
+(Recall/NDCG), we report intra-list diversity (ILD@20) and attribute
+coverage. Conditions include original LightGCN, pure MMR, evidence only,
+diversity only, and evidence plus diversity, each tuned on validation
+NDCG@20. Over three seeds on four datasets, relevance gains are
+domain-dependent: Amazon Digital Music evidence yields
+$+5.93\%\pm1.67\%$ NDCG@20, while MovieLens gains fall inside seed noise.
+Diversity-oriented variants consistently raise ILD@20, whereas evidence
+alone tends to reduce it. Pure MMR improves diversity but not relevance,
+so history-aware evidence remains useful where categories are informative.
 \end{abstract}
 
 \begin{IEEEkeywords}
-recommender systems, LightGCN, RecBole, collaborative filtering, benchmark,
-MovieLens, Amazon Beauty
+recommender systems, LightGCN, metadata graph, reranking, diversity,
+ablation study, MovieLens, Amazon, MMR
 \end{IEEEkeywords}
 
-\section{Introduction}
-Personalized recommendation is often modeled from sparse user-item interaction
-data. Matrix factorization represents users and items in a shared latent space
-\cite{koren2009matrix}, while Bayesian Personalized Ranking (BPR) optimizes a
-pairwise ranking objective for implicit feedback \cite{rendle2009bpr}. Graph
-collaborative filtering extends this view by treating users and items as nodes
-in a bipartite graph and observed interactions as edges.
-
-LightGCN simplifies graph collaborative filtering by removing feature
-transformations and nonlinear activations from earlier graph neural
-recommendation models \cite{he2020lightgcn}. Its core operation is linear
-neighborhood propagation over the user-item graph, followed by layer
-aggregation. This makes LightGCN a suitable target for an applied benchmark:
-the model is simple enough to evaluate reproducibly, but expressive enough to
-capture collaborative graph structure.
-
-The original LightGCN paper reports results on Gowalla, Yelp2018, and
-Amazon-Book \cite{he2020lightgcn}. This paper follows the same broad
-evaluation spirit, with Recall@20 and NDCG@20 as the primary metrics, but it
-does not claim exact reproduction of the SIGIR 2020 benchmark. Instead, it
-evaluates LightGCN through RecBole \cite{zhao2021recbole} on three datasets
-available in the current project: MovieLens 100K, MovieLens 1M, and Amazon
-Beauty. The research question is practical: under one preprocessing and
-evaluation protocol, how does LightGCN behave across two movie datasets and
-one sparse e-commerce dataset?
-
-The contribution is a reproducible applied benchmark artifact. The paper reports the
-implicit-feedback conversion rule, processed graph statistics, hyperparameters,
-validation-based checkpoint selection, final test metrics, and figure-based
-analysis of ranking quality and graph sparsity. The study is intentionally
-focused: it evaluates one LightGCN configuration rather than proposing a new
-architecture or claiming state-of-the-art performance.
-
-\section{Related Work}
-\subsection{Collaborative Filtering and Implicit Ranking}
-Collaborative filtering estimates user preference from interaction patterns.
-Matrix factorization remains a standard foundation because it learns latent
-user and item vectors that can be compared through inner products
-\cite{koren2009matrix}. Neural Collaborative Filtering later replaced the
-fixed inner-product interaction with neural matching functions
-\cite{he2017neural}. For implicit-feedback recommendation, BPR provides a
-pairwise objective that ranks observed items above sampled unobserved items
-\cite{rendle2009bpr}. The benchmark in this paper keeps the BPR training
-objective but evaluates a graph propagation model rather than a pure
-latent-factor method.
-
-\subsection{Graph Collaborative Filtering}
-Graph collaborative filtering uses the user-item interaction graph directly.
-NGCF propagates embeddings through graph neighborhoods using graph convolution
-\cite{wang2019neural}. LightGCN shows that recommendation does not require the
-feature transformations and nonlinear activations used in heavier graph neural
-models; the simplified propagation and layer aggregation are sufficient for
-strong collaborative filtering performance \cite{he2020lightgcn}. This
-simplification motivates the present benchmark because it isolates the effect
-of user-item graph propagation under a controlled protocol.
-
-\subsection{Benchmark Frameworks and Datasets}
-Recommender-system results are sensitive to preprocessing, splitting, negative
-sampling, and evaluation mode. RecBole provides a unified PyTorch framework for
-recommendation algorithms and standardizes much of this experimental machinery
-\cite{zhao2021recbole}. The two movie datasets used here come from the
-MovieLens family, a long-running benchmark collection for recommender-system
-research \cite{harper2015movielens}. Amazon Beauty is derived from Amazon
-review data, which has been used to study product recommendation and rating
-dimensions with review text \cite{mcauley2013hidden}. These datasets provide
-different graph structures, making them suitable for an applied comparison of
-LightGCN across domain and sparsity.
+\input{intro_relwork}
 
 \section{Methodology}
-\subsection{Implicit Feedback Graph}
-The benchmark converts explicit ratings into implicit positive interactions.
-For MovieLens 100K, MovieLens 1M, and Amazon Beauty, ratings greater than or
-equal to four are kept as positive interactions. Ratings below four are
-discarded rather than used as negative edges. This matches the pairwise
-implicit-feedback setting used by BPR and LightGCN.
+\subsection{Original LightGCN Backbone}
+Ratings of at least four are treated as positive interactions where applicable.
+Each dataset is a bipartite graph $G=(U \cup I, E)$. RecBole remaps identifiers
+to contiguous indices. Original LightGCN uses normalized neighborhood
+propagation, layer averaging, dot-product scoring, and BPR training
+\cite{he2020lightgcn,rendle2009bpr}:
+\begin{equation}
+E^{(l+1)}=\hat{A}E^{(l)},\qquad
+E=\frac{1}{L+1}\sum_{l=0}^{L}E^{(l)},\qquad
+s(u,i)=e_u^\top e_i.
+\end{equation}
+Algorithm~\ref{alg:lightgcn} summarizes the unchanged LightGCN training and
+full-sort inference used by every condition. The proposed variants reuse the
+same checkpoint and do not update embeddings.
 
-Each processed dataset is represented as a bipartite graph
-$G=(U \cup I, E)$, where $U$ is the user set, $I$ is the item set, and
-$(u,i)\in E$ denotes a positive interaction between user $u$ and item $i$.
-RecBole remaps user and item identifiers to contiguous internal indices before
-training.
+\begin{algorithm}[t]
+\caption{LightGCN Training and Full-Sort Inference}
+\label{alg:lightgcn}
+\begin{algorithmic}[1]
+\Require Bipartite graph $G=(U\cup I,E)$; layers $L$; embedding size $d$;
+         negatives per positive $1$; early-stop patience $p$ on validation NDCG@20
+\Ensure Best checkpoint embeddings $E$; ranked list for each test user
+\State Initialize $E^{(0)}\in\mathbb{R}^{(|U|+|I|)\times d}$
+\For{epoch $=1,2,\ldots$}
+  \For{each positive pair $(u,i)\in E$ in mini-batches}
+    \State Sample negative $j$ with $(u,j)\notin E$
+    \State Propagate $E^{(l+1)}\leftarrow\hat{A}E^{(l)}$ for $l=0,\ldots,L-1$
+    \State $E\leftarrow\frac{1}{L+1}\sum_{l=0}^{L}E^{(l)}$; \quad
+           $s(u,x)\leftarrow e_u^\top e_x$
+    \State Update parameters with BPR loss
+           $-\log\sigma(s(u,i)-s(u,j))+\lambda\|E^{(0)}\|_2^2$
+  \EndFor
+  \State Evaluate full-ranking NDCG@20 on validation; save best checkpoint
+  \If{no validation improvement for $p$ epochs}
+    \State \textbf{break}
+  \EndIf
+\EndFor
+\State Load best checkpoint; for each test user $u$, rank all non-train items by $s(u,\cdot)$
+\State \Return Recall@20 and NDCG@20 on the test split
+\end{algorithmic}
+\end{algorithm}
 
-\subsection{LightGCN Propagation and BPR Training}
-LightGCN learns an embedding for each user and item. Let $E^{(0)}$ denote the
-initial embedding matrix and $\hat{A}$ denote the symmetrically normalized
-user-item adjacency matrix. A LightGCN propagation layer is
-\begin{equation}
-E^{(l+1)} = \hat{A}E^{(l)}.
-\end{equation}
-The final representation averages the embeddings from all layers:
-\begin{equation}
-E = \frac{1}{L+1}\sum_{l=0}^{L}E^{(l)}.
-\end{equation}
-The recommendation score for user $u$ and item $i$ is the dot product
-\begin{equation}
-s(u,i) = e_u^\top e_i.
-\end{equation}
+\subsection{Hybrid Metadata-Graph Reranking}
+When item metadata is available, the hybrid stage takes the LightGCN top-500
+candidate pool and reorders items by a weighted score combining the LightGCN
+score, attribute-overlap evidence with the user's history, and attribute
+diversity (Algorithm~\ref{alg:hybrid}). Validation tunes
+$(\alpha,\beta,\delta)$. MovieLens uses genres; Amazon Beauty and Digital Music
+use McAuley category leaf/parent tokens \cite{mcauley2015image}.
 
-Training uses BPR. For a positive pair $(u,i)$, the sampler selects an item
-$j$ that user $u$ has not interacted with. The optimization objective is
-\begin{equation}
-\mathcal{L}=-\log \sigma(s(u,i)-s(u,j))+\lambda ||\Theta||_2^2.
-\end{equation}
-The benchmark uses one uniformly sampled negative item per positive
-interaction. Final reporting uses the checkpoint with the best validation
-NDCG@20, not the final epoch by default.
+As a non-history baseline we also evaluate classic MMR
+\cite{carbonell1998use}:
+$\lambda\,\tilde{s}(u,i)-(1-\lambda)\max_{j\in\mathcal{S}}\mathrm{Jaccard}(g(i),g(j))$,
+with $\lambda$ tuned on validation NDCG@20.
+
+\begin{algorithm}[t]
+\caption{Hybrid LightGCN + Metadata-Graph Rerank}
+\label{alg:hybrid}
+\begin{algorithmic}[1]
+\Require Trained LightGCN; candidate pool size $C{=}500$; cutoff $K{=}20$;
+         item attribute map $g(\cdot)$; weights $\alpha,\beta,\delta$
+\Ensure Reranked top-$K$ list for user $u$
+\State $H_u\leftarrow$ attributes of items in $u$'s training history
+\State Obtain LightGCN scores $s(u,i)$ for all items; keep top-$C$ candidates
+       $\mathcal{C}_u$ (exclude training items)
+\State Normalize $\{s(u,i)\}_{i\in\mathcal{C}_u}$ to $[0,1]$ as $\tilde{s}(u,i)$
+\State $\mathrm{ev}(i)\leftarrow
+       \min(1,|H_u\cap g(i)|/\max(3,|H_u|))$
+\State $\mathcal{S}\leftarrow\emptyset$; \quad $\mathcal{G}\leftarrow\emptyset$
+\While{$|\mathcal{S}|<K$}
+  \For{each remaining $i\in\mathcal{C}_u\setminus\mathcal{S}$}
+    \State $\mathrm{div}(i)\leftarrow 1$ if $\mathcal{G}=\emptyset$, else mean
+           Jaccard distance of $g(i)$ to sets in $\mathcal{G}$
+    \State $f(i)\leftarrow\alpha\,\tilde{s}(u,i)+\beta\,\mathrm{ev}(i)+\delta\,\mathrm{div}(i)$
+  \EndFor
+  \State $i^\star\leftarrow\arg\max_i f(i)$; append $i^\star$ to $\mathcal{S}$;
+         append $g(i^\star)$ to $\mathcal{G}$
+\EndWhile
+\State \Return $\mathcal{S}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_pipeline_overview.png}
+\caption{Benchmark pipeline: shared RecBole training, checkpoint selection,
+optional metadata-graph rerank, and full-ranking evaluation.}
+\label{fig:pipeline}
+\end{figure*}
 
 \section{Experimental Setup}
 \subsection{Datasets and Preprocessing}
-Table~\ref{tab:datasets} reports the processed graph statistics. MovieLens
-100K and MovieLens 1M represent the movie recommendation domain. Amazon Beauty
-represents an e-commerce product recommendation domain and is filtered to users
-and items with at least five interactions after positive-rating conversion.
-
-\begin{table*}[t]
-\centering
-\caption{Processed datasets used in the LightGCN benchmark}
-\label{tab:datasets}
-\begin{tabular}{llrrrrl}
-\toprule
-Dataset & Domain & Users & Items & Interactions & Sparsity & Positive rule \\
-\midrule
-ML-100K-positive & Movie & 943 & 1,448 & 55,375 & 0.959446 & rating $\geq 4$ \\
-ML-1M & Movie & 6,039 & 3,534 & 575,281 & 0.973044 & rating $\geq 4$ \\
-Amazon Beauty & E-commerce & 10,554 & 6,087 & 94,148 & 0.998534 & rating $\geq 4$, 5-core \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\subsection{Protocol and Hyperparameters}
-All datasets use the same RecBole protocol: full-ranking evaluation,
-user-grouped random split with ratio 80/10/10, temporal ordering when
-timestamps are available, and seed 42. The model is LightGCN with embedding
-size 64 and two graph propagation layers. Optimization uses Adam with learning
-rate 0.001, train batch size 2048, evaluation batch size 4096, L2
-regularization $10^{-4}$, maximum 100 epochs, and early stopping patience 10.
-The validation monitor is NDCG@20.
-
-\section{Results}
-\subsection{Final Test Metrics}
-Table~\ref{tab:main_results} reports the final test metrics from the best
-validation checkpoint. Recall@20 and NDCG@20 are the primary metrics. Recall,
-NDCG, Hit, Precision, and MRR at shorter and longer recommendation depths are
-included for diagnosis.
-
-\begin{table*}[t]
-\centering
-\caption{Final test metrics from the best validation checkpoint}
-\label{tab:main_results}
-\scriptsize
-\setlength{\tabcolsep}{3.3pt}
-\begin{tabular}{lrrrrrrrrrr}
-\toprule
-Dataset & Recall@20 & NDCG@20 & Recall@10 & NDCG@10 & Hit@10 & Hit@20 & Prec.@10 & Prec.@20 & MRR@10 & MRR@20 \\
-\midrule
-ML-100K-positive & 0.129726 & 0.073415 & 0.079187 & 0.057662 & 0.243100 & 0.361996 & 0.033121 & 0.027707 & 0.091310 & 0.099418 \\
-ML-1M & 0.124425 & 0.077843 & 0.071856 & 0.062221 & 0.281431 & 0.413285 & 0.039887 & 0.034819 & 0.105490 & 0.114569 \\
-Amazon Beauty & 0.093856 & 0.038475 & 0.061921 & 0.030308 & 0.065574 & 0.098361 & 0.006775 & 0.005155 & 0.021404 & 0.023611 \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{figures/fig_ranking_quality.png}
-\caption{Primary ranking metrics on the test split. Recall@20 and NDCG@20
-are computed from the best validation checkpoint for each dataset.}
-\label{fig:ranking_quality}
-\end{figure*}
-
-MovieLens 100K and MovieLens 1M have similar Recall@20, but MovieLens 1M has
-higher NDCG@20. This indicates stronger ordering near the top of the ranked
-list under this protocol, even though the Recall@20 difference is small.
-Amazon Beauty has the lowest NDCG@20, Hit@10, and Precision@10. The difference
-is consistent with the higher sparsity of the processed e-commerce graph.
-
-\subsection{Dataset Structure and Contextual Comparison}
-Figure~\ref{fig:graph_statistics} summarizes the processed interaction counts
-and sparsity. Amazon Beauty has fewer processed interactions than MovieLens 1M
-and substantially higher sparsity. This does not prove that sparsity alone
-causes the metric gap, but it provides a plausible explanation for why the same
-LightGCN configuration ranks less effectively on the e-commerce dataset.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{figures/fig_graph_statistics.png}
-\caption{Processed graph size and sparsity. Interactions are plotted on a
-logarithmic axis because the three datasets differ substantially in scale.}
-\label{fig:graph_statistics}
-\end{figure*}
-
-Table~\ref{tab:original_context} places the present results next to values
-reported in the original LightGCN paper. This comparison is contextual. The
-datasets, preprocessing, and execution environment are different, so the table
-does not establish superiority over the original benchmark.
+Table~\ref{tab:datasets} lists the four metadata-backed datasets. Amazon
+catalogs use RecBole 5-core filtering; ratings $\geq4$ form the implicit graph.
 
 \begin{table}[t]
 \centering
-\caption{Contextual comparison with LightGCN reported results}
-\label{tab:original_context}
-\begin{tabular}{lrr}
+\caption{Processed datasets used in the focused ablation}
+\label{tab:datasets}
+\begin{tabular}{lrrr}
 \toprule
-Dataset & Recall@20 & NDCG@20 \\
+Dataset & Users & Items & Interactions \\
 \midrule
-Gowalla, original paper & 0.1830 & 0.1554 \\
-Yelp2018, original paper & 0.0649 & 0.0530 \\
-Amazon-Book, original paper & 0.0411 & 0.0315 \\
-ML-100K-positive, this run & 0.1297 & 0.0734 \\
-ML-1M, this run & 0.1244 & 0.0778 \\
-Amazon Beauty, this run & 0.0939 & 0.0385 \\
+ML-100K (movie) & 943 & 1,448 & 55,375 \\
+ML-1M (movie) & 6,039 & 3,534 & 575,281 \\
+Amazon Beauty & 10,554 & 6,087 & 94,148 \\
+Amazon Dig.\ Music & 3,766 & 2,664 & 43,190 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Discussion}
-The benchmark supports three practical observations. First, LightGCN can be
-run across movie and e-commerce datasets once the rating data is converted to
-a common implicit-feedback format. Second, validation-based checkpoint
-selection is necessary for credible reporting. The reported values come from
-the best validation checkpoint and are then evaluated on the test split. Third,
-dataset sparsity changes how ranking metrics should be interpreted. Amazon
-Beauty is much sparser than the MovieLens datasets and has weaker top-ranked
-metrics under the shared configuration.
+\subsection{Protocol, Metrics, and Baselines}
+All runs use RS 80/10/10 (user-grouped, temporal), full ranking, embedding
+size 64, and early stopping on validation NDCG@20. We report mean$\pm$std over
+seeds $\{42,43,44\}$. Primary relevance metrics are Recall@20 and NDCG@20.
+To test diversity claims we also report ILD@20 (mean pairwise Jaccard distance
+of attributes in the top-20 list) and Coverage@20 (unique attributes in that
+list). Conditions: original LightGCN, pure MMR, evidence only, diversity only,
+and full hybrid. All share one checkpoint and top-500 pool per dataset$\times$seed.
 
-The paper's scope is deliberately narrow. It presents an applied benchmark of a
-well-known graph collaborative filtering method under one reproducible RecBole
-configuration, with the original LightGCN results used only as contextual
-reference points.
+\section{Results and Discussion}
+\subsection{Relevance and Diversity Ablation}
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} summarize aggregates.
+
+\begin{table*}[t]
+\centering
+\caption{Multi-seed ablation (mean$\pm$std over seeds 42/43/44). $\Delta$ is
+relative to original LightGCN within each seed, then averaged.}
+\label{tab:ablation}
+\scriptsize
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Condition & NDCG@20 & $\Delta$NDCG & ILD@20 & $\Delta$ILD \\
+\midrule
+\multirow{5}{*}{ML-100K}
+ & Original & $0.0693\pm0.0027$ & --- & $0.807\pm0.005$ & --- \\
+ & Pure MMR & $0.0697\pm0.0024$ & $+0.7\pm2.6\%$ & $0.840\pm0.012$ & $+4.0\%$ \\
+ & Evidence & $0.0687\pm0.0024$ & $-0.8\pm1.9\%$ & $0.790\pm0.004$ & $-2.2\%$ \\
+ & Diversity & $0.0697\pm0.0023$ & $+0.6\pm0.8\%$ & $0.827\pm0.003$ & $+2.4\%$ \\
+ & Full hybrid & $0.0694\pm0.0029$ & $+0.1\pm1.5\%$ & $0.814\pm0.006$ & $+0.9\%$ \\
+\midrule
+\multirow{5}{*}{ML-1M}
+ & Original & $0.0721\pm0.0020$ & --- & $0.753\pm0.014$ & --- \\
+ & Pure MMR & $0.0722\pm0.0020$ & $+0.2\pm0.7\%$ & $0.778\pm0.011$ & $+3.4\%$ \\
+ & Evidence & $0.0716\pm0.0018$ & $-0.7\pm0.3\%$ & $0.753\pm0.013$ & $0.0\%$ \\
+ & Diversity & $0.0723\pm0.0019$ & $+0.3\pm0.4\%$ & $0.783\pm0.024$ & $+4.1\%$ \\
+ & Full hybrid & $0.0722\pm0.0019$ & $+0.1\pm0.2\%$ & $0.770\pm0.011$ & $+2.3\%$ \\
+\midrule
+\multirow{5}{*}{Beauty}
+ & Original & $0.0377\pm0.0004$ & --- & $0.848\pm0.002$ & --- \\
+ & Pure MMR & $0.0370\pm0.0005$ & $-1.7\pm0.7\%$ & $0.890\pm0.002$ & $+4.9\%$ \\
+ & Evidence & $0.0381\pm0.0002$ & $+1.0\pm1.2\%$ & $0.797\pm0.002$ & $-6.0\%$ \\
+ & Diversity & $0.0376\pm0.0005$ & $-0.2\pm0.4\%$ & $0.869\pm0.002$ & $+2.5\%$ \\
+ & Full hybrid & $0.0383\pm0.0000$ & $+1.6\pm1.1\%$ & $0.839\pm0.015$ & $-1.1\%$ \\
+\midrule
+\multirow{5}{*}{Dig.\ Music}
+ & Original & $0.0541\pm0.0138$ & --- & $0.577\pm0.014$ & --- \\
+ & Pure MMR & $0.0535\pm0.0134$ & $-1.0\pm0.4\%$ & $0.604\pm0.016$ & $+4.7\%$ \\
+ & Evidence & $0.0572\pm0.0136$ & $+5.9\pm1.7\%$ & $0.549\pm0.010$ & $-4.9\%$ \\
+ & Diversity & $0.0535\pm0.0133$ & $-0.9\pm0.7\%$ & $0.596\pm0.015$ & $+3.3\%$ \\
+ & Full hybrid & $0.0564\pm0.0134$ & $+4.6\pm1.7\%$ & $0.590\pm0.013$ & $+2.3\%$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig_lightgcn_hybrid_ablation.png}
+\caption{NDCG@20 (top) and ILD@20 (bottom) with seed std-error bars. Conditions
+share the same LightGCN checkpoint and top-500 pool within each
+dataset$\times$seed.}
+\label{fig:ablation}
+\end{figure*}
+
+\subsection{What Improves Original LightGCN?}
+On MovieLens, multi-seed averages show that previously reported single-seed
+NDCG gains are not robust: full-hybrid $\Delta$NDCG is
+$+0.12\%\pm1.48\%$ (ML-100K) and $+0.13\%\pm0.17\%$ (ML-1M). Diversity still
+raises ILD@20 ($+2.4\%$ / $+4.1\%$), confirming the diversity term changes list
+composition even when relevance barely moves.
+
+On Amazon Beauty, full hybrid remains best for NDCG
+($+1.56\%\pm1.11\%$), while pure MMR trades relevance for diversity
+($-1.7\%$ NDCG, $+4.9\%$ ILD). On Digital Music, category evidence is the
+clearest relevance win ($+5.93\%\pm1.67\%$ NDCG) but reduces ILD; adding
+diversity recovers some ILD while keeping most of the NDCG gain.
+
+Pure MMR never dominates relevance. Relative to MMR, history-aware evidence is
+the component that can improve NDCG when attributes align with preference;
+greedy diversity (ours or MMR) is what reliably improves ILD/coverage.
 
 \section{Threats to Validity}
-The main threat is dataset mismatch with the original LightGCN paper. Gowalla,
-Yelp2018, and Amazon-Book are not replaced by MovieLens and Amazon Beauty; they
-answer different domain questions. The comparison table should therefore be
-read only as a scale reference.
-
-The second threat is preprocessing. Ratings below four are discarded, and
-Amazon Beauty is filtered to users and items with at least five interactions.
-These choices are reasonable for implicit BPR training, but they change the
-graph and affect all metrics.
-
-The third threat is hyperparameter coverage. The benchmark uses one seed and
-one shared LightGCN configuration. Wider search or multi-seed reporting could
-change the absolute metrics. Future benchmark runs should also persist
-epoch-level training and validation traces so that learning curves can be
-reported alongside best-checkpoint test metrics.
-
-Finally, the experiments use CPU execution. This affects runtime rather than
-the algorithmic definition. Apple Silicon acceleration was considered, but the
-RecBole LightGCN implementation used in this benchmark depends on PyTorch
-sparse operations.
+Three seeds remain a small sample. Attribute metadata is limited to genres or
+category tokens. ILD uses the same attribute space as the reranker, so it is
+an intrinsic rather than user-perceived diversity measure. Weight grids are
+small. Absolute NDCG on Amazon varies across seeds (especially Digital Music),
+so we emphasize relative $\Delta$ within seed.
 
 \section{Conclusion}
-This paper reports an applied LightGCN benchmark across MovieLens 100K,
-MovieLens 1M, and Amazon Beauty using RecBole. Under one full-ranking protocol,
-LightGCN reaches NDCG@20 of 0.073415 on MovieLens 100K, 0.077843 on MovieLens
-1M, and 0.038475 on Amazon Beauty. The results support LightGCN as a practical
-graph collaborative filtering baseline, while showing that the sparse
-e-commerce graph is harder under the same configuration.
-
-Future work should add Gowalla, Yelp2018, and Amazon-Book for closer
-comparison with the original LightGCN benchmark, include non-graph baselines
-such as BPR-MF and popularity ranking, compare NGCF and other graph
-recommenders, run multiple seeds, and persist epoch-level traces for learning
-curve analysis.
+Keeping LightGCN fixed and adding training-free rerankers, multi-seed results
+show: (1)~relevance improvements are strongest for category evidence on Amazon
+Digital Music; (2)~MovieLens NDCG gains are within seed noise; (3)~diversity
+objectives consistently increase ILD@20; and (4)~pure MMR is a strong diversity
+baseline but a weak relevance baseline. The hybrid is therefore best viewed as
+a controllable post-processor whose useful signal must be chosen per domain.
 
 \clearpage
 \bibliographystyle{IEEEtran}

@@ -1,73 +1,78 @@
 # RecSys Research Workspace
 
 This repository contains the recommendation-system research workspace for the
-MSS project. The current main research artifact is an applied benchmark paper
-for LightGCN using RecBole across MovieLens 100K, MovieLens 1M, and Amazon
-Beauty.
+MSS project.
 
-The older hybrid movie recommendation code and reports are kept as supporting
-project history, but generated datasets, checkpoints, embeddings, local virtual
-environments, and runtime logs are intentionally ignored by Git.
+## Current research direction
 
-## Current Paper
+**Focused LightGCN extension**: keep original LightGCN training and top-500
+retrieval unchanged, then compare genre evidence, genre diversity, and their
+combination as metadata-graph reranking signals on MovieLens 100K and 1M.
 
-Main manuscript:
+The previous single-model paper remains in `paper_orchestra_workspace/`.
+The focused ablation paper uses `paper_orchestra_workspace_v2/` and is
+promoted to `reports/paper/`.
 
-```text
-reports/paper/main.tex
-reports/paper/main.pdf
-reports/paper/refs.bib
+## Reproduce the focused ablation
+
+```bash
+cd benchmarks/recbole_lightgcn
+source .venv/bin/activate   # or: python3.12 -m venv .venv && pip install recbole torch pandas numpy matplotlib
+
+# Prepare MovieLens data
+python prepare_datasets.py
+python convert_ml100k_to_recbole.py
+
+# Train or load LightGCN, then tune/evaluate all derived variants
+python run_hybrid_rerank.py --dataset ml-100k-positive --seed 42 --ablation \
+  --checkpoint saved/LightGCN_ml-100k-positive_seed42/<checkpoint>.pth
+python run_hybrid_rerank.py --dataset ml-1m --seed 42 --ablation \
+  --checkpoint saved/LightGCN_ml-1m_seed42/<checkpoint>.pth
+python plot_lightgcn_hybrid_ablation.py
 ```
 
-PaperOrchestra workspace and audit trail:
+Results:
 
 ```text
-paper_orchestra_workspace/
-paper_orchestra_workspace/final/paper.tex
-paper_orchestra_workspace/final/paper.pdf
-paper_orchestra_workspace/provenance.json
-paper_orchestra_workspace/refinement/worklog.json
+benchmarks/recbole_lightgcn/results/lightgcn_hybrid_ablation.json
+benchmarks/recbole_lightgcn/results/lightgcn_hybrid_ablation.md
+reports/paper/figures/fig_lightgcn_hybrid_ablation.png
 ```
 
-Final promoted benchmark metrics:
+## PaperOrchestra (v2)
 
 ```text
-benchmarks/recbole_lightgcn/results/lightgcn_applied_benchmark_results.json
-benchmarks/recbole_lightgcn/results/lightgcn_applied_benchmark_results.md
+paper_orchestra_workspace_v2/inputs/idea.md
+paper_orchestra_workspace_v2/inputs/experimental_log.md
+paper_orchestra_workspace_v2/inputs/template.tex
+paper_orchestra_workspace_v2/inputs/conference_guidelines.md
 ```
 
-## Repository Layout
+Build and promote the current paper with:
+
+```bash
+bash paper_orchestra_workspace_v2/build_and_promote.sh
+```
+
+## Repository layout
 
 ```text
-benchmarks/recbole_lightgcn/   RecBole LightGCN benchmark scripts, config, and result summaries.
-configs/                      General experiment configuration.
-data/                         Local raw/processed datasets. Ignored except .gitkeep files.
-docs/                         Research notes, audit docs, and workflow notes.
-paper_orchestra_workspace/    Clean PaperOrchestra run used to generate the final paper.
-report/                       Historical experiment summaries and reproducibility notes.
-reports/                      Final report assets and paper mirror.
-scripts/                      Dataset download and experiment entrypoints.
-src/                          Recommendation system source code.
-tests/                        Lightweight correctness tests.
+benchmarks/recbole_lightgcn/   RecBole LightGCN + focused hybrid ablation
+configs/                       Historical hybrid ML-32M config
+data/                          Local raw/processed datasets (gitignored bulk)
+docs/                          Research notes and workflow
+paper_orchestra_workspace/     v1 LightGCN-only paper trail
+paper_orchestra_workspace_v2/  focused LightGCN hybrid paper inputs
+report/                        Historical ML-32M hybrid reports
+reports/paper/                 Promoted manuscript mirror
+scripts/                       Dataset download / experiment helpers
+src/hybrid_movie_rec/          In-repo LightGCN + MetadataGraphReranker
+tests/                         Lightweight correctness tests
 ```
-
-## Git Hygiene
-
-The repository is configured to keep source, configs, small JSON/Markdown
-results, paper sources, and final PDFs under version control.
-
-Ignored local artifacts include:
-
-- raw and processed datasets;
-- benchmark converted data;
-- model checkpoints and embedding arrays;
-- virtual environments and external cloned tools;
-- experiment output folders, logs, TensorBoard logs, and caches;
-- LaTeX intermediate build files.
 
 ## Setup
 
-Use Python 3.10-3.12. Python 3.12 was used for the RecBole benchmark workspace.
+Use Python 3.10–3.12 (3.12 used for RecBole).
 
 ```bash
 python3.12 -m venv .venv
@@ -75,33 +80,18 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-For the RecBole benchmark, use the local benchmark environment or create a fresh
-one from the benchmark dependencies:
+RecBole benchmark venv:
 
 ```bash
 cd benchmarks/recbole_lightgcn
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install recbole torch pandas numpy matplotlib
+pip install recbole torch pandas numpy matplotlib pytest
 ```
 
-## Reproduce Benchmark Summary
+## Legacy single-model LightGCN benchmark
 
 ```bash
-python benchmarks/recbole_lightgcn/prepare_datasets.py
 python benchmarks/recbole_lightgcn/run_lightgcn_benchmark.py
 python benchmarks/recbole_lightgcn/plot_benchmark_figures.py
-```
-
-The benchmark intentionally does not commit raw datasets or generated
-checkpoints. Regenerate them locally when needed.
-
-## Push To GitHub
-
-After reviewing `git status`, initialize the remote and push:
-
-```bash
-git remote add origin https://github.com/Naammmdz/RecSys.git
-git branch -M main
-git push -u origin main
 ```
