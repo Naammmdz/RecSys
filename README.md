@@ -1,7 +1,7 @@
-# LauPhim | Movie Recommendation System
+# RecSys | Movie Recommendation System
 
-A team project combining a Spring Boot movie platform with a Python/FastAPI
-recommendation backend. The recommendation component uses PyTorch LightGCN,
+RecSys showcases a team-built Spring Boot movie platform with a Python/FastAPI
+recommendation backend, originally developed as LauPhim. The recommendation component uses PyTorch LightGCN,
 temporal evaluation, candidate generation, reranking, and model-serving workflows.
 
 ## Start here
