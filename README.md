@@ -1,97 +1,117 @@
-# RecSys Research Workspace
+# LauPhim | Movie Recommendation System
 
-This repository contains the recommendation-system research workspace for the
-MSS project.
+A team project combining a Spring Boot movie platform with a Python/FastAPI
+recommendation backend. The recommendation component uses PyTorch LightGCN,
+temporal evaluation, candidate generation, reranking, and model-serving workflows.
 
-## Current research direction
+## Start here
 
-**Focused LightGCN extension**: keep original LightGCN training and top-500
-retrieval unchanged, then compare genre evidence, genre diversity, and their
-combination as metadata-graph reranking signals on MovieLens 100K and 1M.
+- [Recommendation backend](recommendation_backend/README.md): training, serving, evaluation and staging limitations.
+- [Original team project and full contributor history](https://github.com/LGL-aml/MSS301-MovieRecomendSystem).
+- [Source snapshot](https://github.com/LGL-aml/MSS301-MovieRecomendSystem/tree/b7c63ace86dfb88ec882a705134ea339235563cd): public upstream main at commit `b7c63ac`.
+- [Original team report](https://github.com/LGL-aml/MSS301-MovieRecomendSystem/blob/b7c63ace86dfb88ec882a705134ea339235563cd/paper.pdf).
+- [Separate LightGCN research benchmark](https://github.com/Naammmdz/RecSys/tree/research/lightgcn-benchmark): prior RecSys reproducible RecBole experiments. These are separate from the LauPhim application.
 
-The previous single-model paper remains in `paper_orchestra_workspace/`.
-The focused ablation paper uses `paper_orchestra_workspace_v2/` and is
-promoted to `reports/paper/`.
+This repository is a sanitized snapshot of the **team project**, not a claim of
+sole authorship. GitHub's original team repository retains each contributor's
+history. Original project documentation follows. The copy excludes a generated
+proxy log and links to the original PDF instead of duplicating it. Payment keys
+must be supplied through environment variables. All example tokens, seed
+accounts and credentials are for local testing only; replace before deployment.
 
-## Reproduce the focused ablation
+---
 
-```bash
-cd benchmarks/recbole_lightgcn
-source .venv/bin/activate   # or: python3.12 -m venv .venv && pip install recbole torch pandas numpy matplotlib
+Microservices movie platform with Keycloak OIDC, Spring Boot backend, and FastAPI recommendation engine.
 
-# Prepare MovieLens data
-python prepare_datasets.py
-python convert_ml100k_to_recbole.py
+## System Architecture
 
-# Train or load LightGCN, then tune/evaluate all derived variants
-python run_hybrid_rerank.py --dataset ml-100k-positive --seed 42 --ablation \
-  --checkpoint saved/LightGCN_ml-100k-positive_seed42/<checkpoint>.pth
-python run_hybrid_rerank.py --dataset ml-1m --seed 42 --ablation \
-  --checkpoint saved/LightGCN_ml-1m_seed42/<checkpoint>.pth
-python plot_lightgcn_hybrid_ablation.py
-```
+| Service | Port | Role |
+|---------|------|------|
+| `api-gateway` | 8080 | JWT enforcement, routing, CORS |
+| `core-service` | 8081 (internal) | Catalog, profiles, admin movies, stream proxy |
+| `identity-service` | 8083 | User registration lifecycle + Kafka events |
+| `keycloak` | 8082 | Identity Provider (OIDC) |
+| `discovery-server` | 8761 | Eureka service registry |
+| `recommendation-service` | 8000 | LightGCN recommendations |
 
-Results:
+### Auth model (production)
 
-```text
-benchmarks/recbole_lightgcn/results/lightgcn_hybrid_ablation.json
-benchmarks/recbole_lightgcn/results/lightgcn_hybrid_ablation.md
-reports/paper/figures/fig_lightgcn_hybrid_ablation.png
-```
+- **Login**: Frontend → Keycloak OIDC (Auth Code + PKCE) via Auth.js
+- **API calls**: Bearer JWT validated at API Gateway (JWK)
+- **Register**: `POST /api/identity/register` → Keycloak Admin API + `user.registered` Kafka event
+- **Admin**: Requires `ADMIN` realm role
 
-## PaperOrchestra (v2)
+### Infrastructure
 
-```text
-paper_orchestra_workspace_v2/inputs/idea.md
-paper_orchestra_workspace_v2/inputs/experimental_log.md
-paper_orchestra_workspace_v2/inputs/template.tex
-paper_orchestra_workspace_v2/inputs/conference_guidelines.md
-```
+- PostgreSQL, Redis, Kafka (KRaft), Grafana + Prometheus + Loki
 
-Build and promote the current paper with:
+---
 
-```bash
-bash paper_orchestra_workspace_v2/build_and_promote.sh
-```
-
-## Repository layout
-
-```text
-benchmarks/recbole_lightgcn/   RecBole LightGCN + focused hybrid ablation
-configs/                       Historical hybrid ML-32M config
-data/                          Local raw/processed datasets (gitignored bulk)
-docs/                          Research notes and workflow
-paper_orchestra_workspace/     v1 LightGCN-only paper trail
-paper_orchestra_workspace_v2/  focused LightGCN hybrid paper inputs
-report/                        Historical ML-32M hybrid reports
-reports/paper/                 Promoted manuscript mirror
-scripts/                       Dataset download / experiment helpers
-src/hybrid_movie_rec/          In-repo LightGCN + MetadataGraphReranker
-tests/                         Lightweight correctness tests
-```
-
-## Setup
-
-Use Python 3.10–3.12 (3.12 used for RecBole).
+## Quick Start (Docker)
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+cp .env.example .env
+docker compose up -d
 ```
 
-RecBole benchmark venv:
+### Frontend
 
 ```bash
-cd benchmarks/recbole_lightgcn
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install recbole torch pandas numpy matplotlib pytest
+cd ../MSS301-MovieRecomendSystem-FE
+cp .env.local.example .env.local
+pnpm install && pnpm dev
 ```
 
-## Legacy single-model LightGCN benchmark
+Set `AUTH_KEYCLOAK_ISSUER=http://localhost:8082/realms/lauphim-realm` in `.env.local`.
+
+### Test users (Keycloak realm import)
+
+| Email | Password | Role |
+|-------|----------|------|
+| admin@example.invalid | demo-only-change-me-2 | ADMIN |
+| user@example.invalid | demo-only-change-me-3 | USER |
+
+---
+
+## API Documentation
+
+- Gateway Swagger: http://localhost:8080/swagger-ui.html
+- Recommendation: http://localhost:8000/docs
+
+---
+
+## Example API flows
+
+### Register (public)
 
 ```bash
-python benchmarks/recbole_lightgcn/run_lightgcn_benchmark.py
-python benchmarks/recbole_lightgcn/plot_benchmark_figures.py
+curl -X POST http://localhost:8080/api/identity/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"new@example.com","password":"password123","fullName":"New User"}'
+```
+
+### Authenticated request
+
+Obtain access token via Keycloak OIDC (or FE login), then:
+
+```bash
+curl http://localhost:8080/api/users/me \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+---
+
+## Hybrid local development
+
+```bash
+docker compose -f docker-compose.infra.yml up -d
+```
+
+Start services in order: discovery-server → identity-service → core-service → api-gateway → recommendation-service.
+
+```bash
+mvn -pl discovery-server spring-boot:run
+mvn -pl identity-service spring-boot:run
+mvn -pl core-service spring-boot:run
+mvn -pl api-gateway spring-boot:run
 ```

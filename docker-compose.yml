@@ -1,0 +1,638 @@
+# ============================================================
+# MSS301 — Movie Recommendation System
+# Full Stack: Infra + All Services
+# ============================================================
+# Cách chạy:
+#   docker-compose up -d            <- Tất cả (infra + services)
+#   docker-compose up -d postgres   <- Chỉ 1 service
+# ============================================================
+
+services:
+
+  # ==========================================
+  # DATABASES & CACHE
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-moviedb}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-root}"]
+      interval: 10s
+      timeout: 5s 
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # SEARCH — Meilisearch (PostgreSQL remains source of truth + fallback)
+  # ==========================================
+  meilisearch:
+    image: getmeili/meilisearch:v1.45.1
+    container_name: meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-lauphim-local-search-key-change-me}
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - "127.0.0.1:${MEILISEARCH_PORT:-7700}:7700"
+    volumes:
+      - meilisearch_data:/meili_data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # P1 — learn-to-rank satellite. Meilisearch remains candidate generator and
+  # PostgreSQL remains the source of truth/fallback.
+  metarank:
+    profiles: ["p1"]
+    image: metarank/metarank:0.7.9
+    container_name: metarank
+    restart: unless-stopped
+    command: ["serve", "--config", "/etc/metarank/config.yml"]
+    environment:
+      METARANK_TRACKING_ANALYTICS: "false"
+      METARANK_TRACKING_ERRORS: "false"
+    ports:
+      - "127.0.0.1:${METARANK_PORT:-8084}:8080"
+    volumes:
+      - ./infra/metarank/config.yml:/etc/metarank/config.yml:ro
+      - ./infra/metarank/data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # ==========================================
+  # MESSAGE BROKER — Kafka KRaft (no Zookeeper)
+  # ==========================================
+  kafka:
+    image: confluentinc/cp-kafka:7.9.0
+    container_name: kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"   # External (host access)
+      - "9101:9101"   # JMX (Prometheus metrics)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092,CONTROLLER://kafka:29093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: kafka
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:29092", "--list"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # Auto-create Kafka topics khi khởi động
+  kafka-init:
+    image: confluentinc/cp-kafka:7.9.0
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    command: |
+      "
+      echo 'Waiting for Kafka to be ready...'
+      kafka-topics --bootstrap-server kafka:29092 --list
+      echo 'Creating Kafka topics...'
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic user.registered    --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic user.status.changed --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic movie.clicked       --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic movie.watched       --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic movie.rated         --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic recommendation.generated --partitions 1 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic movie.search.index   --partitions 3 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic search.ranking       --partitions 3 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic search.interaction   --partitions 3 --replication-factor 1
+      echo 'Topics created:'
+      kafka-topics --bootstrap-server kafka:29092 --list
+      "
+    networks:
+      - app-network
+
+  # Web UI để xem Kafka topics & messages (debug)
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    restart: unless-stopped
+    ports:
+      - "${KAFKA_UI_PORT:-8090}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: mss301-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # Prometheus Exporter cho Kafka
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:latest
+    container_name: kafka-exporter
+    command: ["--kafka.server=kafka:29092"]
+    ports:
+      - "9308:9308"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # ==========================================
+  # MONITORING & OBSERVABILITY
+  # ==========================================
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/search-alerts.yml:/etc/prometheus/search-alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: loki
+    restart: unless-stopped
+    user: "0"
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./infra/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/data
+    ports:
+      - "3100:3100"
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3100/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: promtail
+    restart: unless-stopped
+    command: ["-config.file=/etc/promtail/promtail-config.yaml"]
+    volumes:
+      - ./infra/promtail/promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - app-network
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3002}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # ==========================================
+  # DISCOVERY SERVER (Eureka) — khởi động trước
+  # ==========================================
+  discovery-server:
+    build:
+      context: .
+      dockerfile: discovery-server/Dockerfile
+    image: mss301/discovery-server:latest
+    container_name: discovery-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SERVER_PORT=8761
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8761/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # ==========================================
+  # IAM — Keycloak Auth Server
+  # ==========================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: keycloak
+    command: start-dev --import-realm
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_DB=postgres
+      - KC_DB_URL=jdbc:postgresql://postgres:5432/movie_iam_db
+      - KC_DB_USERNAME=${POSTGRES_USER:-root}
+      - KC_DB_PASSWORD=${POSTGRES_PASSWORD:-password}
+      - KC_HEALTH_ENABLED=true
+      - KC_METRICS_ENABLED=true
+      - KC_HOSTNAME_URL=${KEYCLOAK_PUBLIC_URL:-http://localhost:8082}
+      - KC_PROXY=edge
+      - KC_HOSTNAME_STRICT=false
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./infra/keycloak/themes/lauphim:/opt/keycloak/themes/lauphim:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # ==========================================
+  # IDENTITY SERVICE (User lifecycle)
+  # ==========================================
+  identity-service:
+    build:
+      context: .
+      dockerfile: identity-service/Dockerfile
+    image: mss301/identity-service:latest
+    container_name: identity-service
+    restart: unless-stopped
+    ports:
+      - "8083:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SERVER_PORT=8082
+      - JAVA_TOOL_OPTIONS=-Dserver.max-http-request-header-size=65536 -Dserver.max-http-header-size=65536
+      - KEYCLOAK_SERVER_URL=http://keycloak:8080
+      - KEYCLOAK_ISSUER_URI=http://localhost:8082/realms/lauphim-realm
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/lauphim-realm/protocol/openid-connect/certs
+      - KEYCLOAK_IDENTITY_CLIENT_ID=${KEYCLOAK_IDENTITY_CLIENT_ID:-lauphim-identity-svc}
+      - KEYCLOAK_IDENTITY_CLIENT_SECRET=${KEYCLOAK_IDENTITY_CLIENT_SECRET:-identity-svc-secret-change-me}
+      - KEYCLOAK_AUTH_MODE=admin
+      - KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN_USERNAME:-admin}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=${EUREKA_SERVER_URL:-http://discovery-server:8761/eureka}
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ==========================================
+  # CORE SERVICE (Business Logic)
+  # ==========================================
+  core-service:
+    build:
+      context: .
+      dockerfile: core-service/Dockerfile
+    image: mss301/core-service:latest
+    container_name: core-service
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SERVER_PORT=8081
+      - OTEL_TRACES_EXPORTER=none
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      # Logged-in requests carry a large next-auth cookie + Keycloak JWT + X-User-* headers;
+      # raise Tomcat's 8KB default so they aren't rejected with a 400 "Bad Request".
+      - JAVA_TOOL_OPTIONS=-Dserver.max-http-request-header-size=65536 -Dserver.max-http-header-size=65536
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-moviedb}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-root}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-password}
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=${EUREKA_SERVER_URL:-http://discovery-server:8761/eureka}
+      - IDENTITY_SERVICE_URL=http://identity-service:8082
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8082/realms/lauphim-realm}
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/lauphim-realm/protocol/openid-connect/certs
+      - STREAM_BASE_URL=${STREAM_BASE_URL:-http://localhost:8080/api/stream}
+      - STREAM_ALLOWED_ORIGINS=${STREAM_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:8080,http://localhost:8081,http://localhost:63342}
+      - APP_STREAM_COOKIE_SECURE=${APP_STREAM_COOKIE_SECURE:-false}
+      - RECOMMENDATION_SERVICE_URL=http://recommendation-service:8000
+      - RECOMMENDER_API_TOKEN=${RECOMMENDER_API_TOKEN:-}
+      - CATALOG_SEED_DEMO=${CATALOG_SEED_DEMO:-false}
+      - SEARCH_INDEX_ENABLED=${SEARCH_INDEX_ENABLED:-true}
+      - MEILISEARCH_ENABLED=${MEILISEARCH_ENABLED:-true}
+      - MEILISEARCH_URL=http://meilisearch:7700
+      - MEILISEARCH_MASTER_KEY=${MEILI_MASTER_KEY:-lauphim-local-search-key-change-me}
+      - MEILISEARCH_INDEX=${MEILISEARCH_INDEX:-movies}
+      - MEILISEARCH_RANKING_SCORE_THRESHOLD=${MEILISEARCH_RANKING_SCORE_THRESHOLD:-0.20}
+      - MEILISEARCH_RECONCILE_DELAY_MS=${MEILISEARCH_RECONCILE_DELAY_MS:-900000}
+      - MEILISEARCH_RECOVERY_DELAY_MS=${MEILISEARCH_RECOVERY_DELAY_MS:-10000}
+      - MEILISEARCH_OUTBOX_DELAY_MS=${MEILISEARCH_OUTBOX_DELAY_MS:-1000}
+      - SEARCH_SEMANTIC_ENABLED=${SEARCH_SEMANTIC_ENABLED:-false}
+      - SEARCH_SEMANTIC_RATIO=${SEARCH_SEMANTIC_RATIO:-0.25}
+      - SEARCH_SEMANTIC_EMBEDDER=${SEARCH_SEMANTIC_EMBEDDER:-movie-content}
+      - SEARCH_SEMANTIC_MODEL=${SEARCH_SEMANTIC_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      - SEARCH_SEMANTIC_REVISION=${SEARCH_SEMANTIC_REVISION:-e8f8c211226b894fcb81acc59f3b34ba3efd5f42}
+      - SEARCH_METARANK_ENABLED=${SEARCH_METARANK_ENABLED:-false}
+      - METARANK_URL=http://metarank:8080
+      - METARANK_MODEL=${METARANK_MODEL:-search}
+      - METARANK_TIMEOUT_MS=${METARANK_TIMEOUT_MS:-350}
+      - PAYMENT_PROVIDER=${PAYMENT_PROVIDER:-STRIPE}
+      - PAYMENT_MOCK_ENABLED=${PAYMENT_MOCK_ENABLED:-false}
+      - VNPAY_TMN_CODE=${VNPAY_TMN_CODE:-}
+      - VNPAY_HASH_SECRET=${VNPAY_HASH_SECRET:-}
+      - VNPAY_URL=${VNPAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      - VNPAY_RETURN_URL=${VNPAY_RETURN_URL:-http://localhost:3000/api/subscriptions/payment-callback}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
+      - STRIPE_RETURN_URL=${STRIPE_RETURN_URL:-http://localhost:3000/api/subscriptions/payment-callback}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
+      - CLOUDINARY_FOLDER_PREFIX=${CLOUDINARY_FOLDER_PREFIX:-lauphim/catalog}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ==========================================
+  # API GATEWAY
+  # ==========================================
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    image: mss301/api-gateway:latest
+    container_name: api-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SERVER_PORT=8080
+      - OTEL_TRACES_EXPORTER=none
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      # Raise Netty's 8KB default so large logged-in headers aren't rejected (431/400).
+      - JAVA_TOOL_OPTIONS=-Dserver.max-http-request-header-size=65536 -Dserver.max-http-header-size=65536
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=${EUREKA_SERVER_URL:-http://discovery-server:8761/eureka}
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - RECOMMENDATION_SERVICE_URL=http://recommendation-service:8000
+      - RECOMMENDER_API_TOKEN=${RECOMMENDER_API_TOKEN:-}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8082/realms/lauphim-realm}
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/lauphim-realm/protocol/openid-connect/certs
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/lauphim-realm/protocol/openid-connect/certs
+      - STREAM_BASE_URL=http://localhost:8080/api/stream
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:8080,http://localhost:8081,http://localhost:8082,http://localhost:63342,https://hlsjs.video-dev.org}
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ==========================================
+  # RECOMMENDATION SERVICE (FastAPI / Python)
+  # ==========================================
+  recommendation-service:
+    build:
+      context: ./recommendation_backend
+      dockerfile: Dockerfile
+    image: mss301/recommendation-service:latest
+    container_name: recommendation-service
+    restart: unless-stopped
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:-password}@postgres:5432/movie_recommendation_db
+      - REDIS_URL=redis://redis:6379/0
+      - RECOMMENDER_CACHE_BACKEND=redis
+      - RECOMMENDER_RATE_LIMIT_BACKEND=redis
+      - RECOMMENDER_AUTH_ENABLED=${RECOMMENDER_AUTH_ENABLED:-false}
+      - RECOMMENDER_API_TOKEN=${RECOMMENDER_API_TOKEN:-}
+      - RECO_AUTOLOAD_MODEL=${RECO_AUTOLOAD_MODEL:-true}
+      - RECO_AUTO_TRAIN_ENABLED=${RECO_AUTO_TRAIN_ENABLED:-false}
+      - RECO_RETRAIN_INTERVAL_SECONDS=${RECO_RETRAIN_INTERVAL_SECONDS:-604800}
+      - PROMOTION_MIN_INTERACTIONS=${PROMOTION_MIN_INTERACTIONS:-1000}
+      - PROMOTION_MIN_USERS=${PROMOTION_MIN_USERS:-100}
+      - PROMOTION_MIN_MOVIES=${PROMOTION_MIN_MOVIES:-100}
+      - PROMOTION_REJECT_SYNTHETIC_USERS=${PROMOTION_REJECT_SYNTHETIC_USERS:-true}
+    ports:
+      - "127.0.0.1:${RECOMMENDATION_SERVICE_PORT:-8000}:8000"
+    volumes:
+      - ./recommendation_backend/artifacts:/app/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+
+  # One-shot / cron-friendly offline retrain (profile: reco-train)
+  reco-train:
+    profiles: ["reco-train"]
+    build:
+      context: ./recommendation_backend
+      dockerfile: Dockerfile
+    image: mss301/recommendation-service:latest
+    container_name: reco-train
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:-password}@postgres:5432/movie_recommendation_db
+      - LIGHTGCN_EPOCHS=${LIGHTGCN_EPOCHS:-15}
+      - RECO_FORCE_PROMOTE=${RECO_FORCE_PROMOTE:-false}
+      - RECO_RELOAD_URL=http://recommendation-service:8000/model/reload
+      - PROMOTION_MIN_INTERACTIONS=${PROMOTION_MIN_INTERACTIONS:-1000}
+      - PROMOTION_MIN_USERS=${PROMOTION_MIN_USERS:-100}
+      - PROMOTION_MIN_MOVIES=${PROMOTION_MIN_MOVIES:-100}
+      - PROMOTION_REJECT_SYNTHETIC_USERS=${PROMOTION_REJECT_SYNTHETIC_USERS:-true}
+    volumes:
+      - ./recommendation_backend/artifacts:/app/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_started
+    networks:
+      - app-network
+    entrypoint: ["bash", "/app/scripts/retrain_and_reload.sh"]
+    restart: "no"
+
+  # Periodic candidate build (profile: reco-cron). Default interval = 7 days.
+  reco-cron:
+    profiles: ["reco-cron"]
+    build:
+      context: ./recommendation_backend
+      dockerfile: Dockerfile
+    image: mss301/recommendation-service:latest
+    container_name: reco-cron
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:-password}@postgres:5432/movie_recommendation_db
+      - LIGHTGCN_EPOCHS=${LIGHTGCN_EPOCHS:-15}
+      - RECO_FORCE_PROMOTE=${RECO_FORCE_PROMOTE:-false}
+      - RECO_RELOAD_URL=http://recommendation-service:8000/model/reload
+      - RECO_RETRAIN_INTERVAL_SECONDS=${RECO_RETRAIN_INTERVAL_SECONDS:-604800}
+      - PROMOTION_MIN_INTERACTIONS=${PROMOTION_MIN_INTERACTIONS:-1000}
+      - PROMOTION_MIN_USERS=${PROMOTION_MIN_USERS:-100}
+      - PROMOTION_MIN_MOVIES=${PROMOTION_MIN_MOVIES:-100}
+      - PROMOTION_REJECT_SYNTHETIC_USERS=${PROMOTION_REJECT_SYNTHETIC_USERS:-true}
+    volumes:
+      - ./recommendation_backend/artifacts:/app/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_started
+    networks:
+      - app-network
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        INTERVAL="$${RECO_RETRAIN_INTERVAL_SECONDS:-604800}"
+        echo "[reco-cron] interval=$${INTERVAL}s — first run after sleep, then loop"
+        while true; do
+          sleep "$${INTERVAL}"
+          echo "[reco-cron] starting retrain $$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          bash /app/scripts/retrain_and_reload.sh || echo "[reco-cron] retrain failed (will retry next interval)"
+        done
+    restart: unless-stopped
+
+# ==========================================
+# VOLUMES
+# ==========================================
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  prometheus_data:
+  loki_data:
+  grafana_data:
+  meilisearch_data:
+
+# ==========================================
+# NETWORKS
+# ==========================================
+networks:
+  app-network:
+    driver: bridge
